@@ -22,6 +22,10 @@ import {
   downloadAppointmentICS,
   getGoogleCalendarUrl,
 } from './utils/reminders';
+import {
+  migrateClientsFromAppointments,
+  upsertClientFromAppointment,
+} from './utils/clients';
 import Onboarding from './components/Onboarding';
 import AgendaTab from './components/AgendaTab';
 import FinanceiroTab from './components/FinanceiroTab';
@@ -115,16 +119,12 @@ export default function App() {
   }, [data.appointments, data.profile]);
 
   const existingClients = useMemo(() => {
-    const map = new Map();
-    data.appointments.forEach((a) => {
-      const key = a.clientName?.trim().toLowerCase();
-      if (!key) return;
-      if (!map.has(key)) {
-        map.set(key, { name: a.clientName.trim(), phone: a.clientPhone || '' });
-      }
-    });
-    return Array.from(map.values());
-  }, [data.appointments]);
+    return data.clients.map((c) => ({
+      id: c.id,
+      name: c.name,
+      phone: c.phone || '',
+    }));
+  }, [data.clients]);
 
   if (!data.profile) {
     return (
@@ -144,31 +144,58 @@ export default function App() {
 
   const handleSaveAppointment = (aptPayload) => {
     if (aptPayload.id) {
-      setData((prev) => ({
-        ...prev,
-        appointments: prev.appointments.map((a) =>
-          a.id === aptPayload.id ? aptPayload : a
-        ),
-      }));
+      setData((prev) => {
+        const { clients: nextClients, clientId } = upsertClientFromAppointment(
+          prev.clients,
+          {
+            clientName: aptPayload.clientName,
+            clientPhone: aptPayload.clientPhone,
+          }
+        );
+        const updatedApt = {
+          ...aptPayload,
+          clientId: clientId || aptPayload.clientId || null,
+        };
+        return {
+          ...prev,
+          clients: nextClients,
+          appointments: prev.appointments.map((a) =>
+            a.id === aptPayload.id ? updatedApt : a
+          ),
+        };
+      });
       setToast({
         id: generateId('toast'),
         message: 'Agendamento atualizado!',
       });
     } else {
-      const savedRecord = {
-        ...aptPayload,
-        id: generateId('apt'),
-        status: 'agendado',
-        createdAt: new Date().toISOString(),
-      };
-      setData((prev) => ({
-        ...prev,
-        appointments: [...prev.appointments, savedRecord],
-      }));
+      let createdAptForAlarm = null;
+      setData((prev) => {
+        const { clients: nextClients, clientId } = upsertClientFromAppointment(
+          prev.clients,
+          {
+            clientName: aptPayload.clientName,
+            clientPhone: aptPayload.clientPhone,
+          }
+        );
+        const savedRecord = {
+          ...aptPayload,
+          id: generateId('apt'),
+          clientId,
+          status: 'agendado',
+          createdAt: new Date().toISOString(),
+        };
+        createdAptForAlarm = savedRecord;
+        return {
+          ...prev,
+          clients: nextClients,
+          appointments: [...prev.appointments, savedRecord],
+        };
+      });
       setToast({
         id: generateId('toast'),
         message: 'Agendamento salvo!',
-        aptForAlarm: savedRecord,
+        aptForAlarm: createdAptForAlarm,
       });
     }
     setSelectedDate(aptPayload.date);
@@ -300,6 +327,39 @@ export default function App() {
     setToast({
       id: generateId('toast'),
       message: srv.id ? 'Procedimento atualizado!' : 'Procedimento adicionado!',
+    });
+  };
+
+  const handleDeleteClient = (client, stats) => {
+    const hasApts = stats?.totalLinked > 0;
+    setConfirmDialog({
+      title: 'Excluir cliente?',
+      description: hasApts
+        ? `${client.name} possui ${stats.totalLinked} ${stats.totalLinked === 1 ? 'agendamento' : 'agendamentos'} na Agenda. Os agendamentos e o financeiro serão mantidos; apenas o contato será removido da lista de Clientes.`
+        : `Remover o contato de ${client.name} da lista de Clientes?`,
+      onConfirm: () => {
+        setData((prev) => ({
+          ...prev,
+          clients: prev.clients.filter((c) => c.id !== client.id),
+        }));
+        setConfirmDialog(null);
+        setToast({
+          id: generateId('toast'),
+          message: `Cliente "${client.name}" excluída.`,
+          onUndo: () => {
+            setData((prev) => ({
+              ...prev,
+              clients: prev.clients.some((c) => c.id === client.id)
+                ? prev.clients
+                : [...prev.clients, client],
+            }));
+            setToast({
+              id: generateId('toast'),
+              message: 'Cliente restaurada!',
+            });
+          },
+        });
+      },
     });
   };
 
@@ -465,9 +525,11 @@ export default function App() {
         {activeTab === 'servicos' && (
           <ServicosTab
             services={data.services}
+            clients={data.clients}
             appointments={data.appointments}
             onSaveService={handleSaveService}
             onDeleteService={handleDeleteService}
+            onDeleteClient={handleDeleteClient}
           />
         )}
 
@@ -478,21 +540,26 @@ export default function App() {
             onUpdateProfile={(profile) =>
               setData((prev) => ({ ...prev, profile }))
             }
-            onRestoreBackup={(restored) =>
+            onRestoreBackup={(restored) => {
+              const restoredAppointments = Array.isArray(restored.appointments)
+                ? restored.appointments
+                : [];
+              const restoredClients = Array.isArray(restored.clients)
+                ? restored.clients
+                : migrateClientsFromAppointments(restoredAppointments);
               setData({
                 profile: restored.profile || data.profile,
                 services:
                   Array.isArray(restored.services) && restored.services.length > 0
                     ? restored.services
                     : DEFAULT_SERVICES,
-                appointments: Array.isArray(restored.appointments)
-                  ? restored.appointments
-                  : [],
+                clients: restoredClients,
+                appointments: restoredAppointments,
                 transactions: Array.isArray(restored.transactions)
                   ? restored.transactions
                   : [],
-              })
-            }
+              });
+            }}
           />
         )}
       </main>

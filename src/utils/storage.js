@@ -1,3 +1,5 @@
+import { migrateClientsFromAppointments } from './clients';
+
 const STORAGE_KEY = 'agenda_estetica_data_v1';
 
 export const DEFAULT_SERVICES = [
@@ -18,6 +20,7 @@ export const PAYMENT_METHODS = [
 export const INITIAL_STATE = {
   profile: null,
   services: DEFAULT_SERVICES,
+  clients: [],
   appointments: [],
   transactions: [],
 };
@@ -31,10 +34,16 @@ export function loadAppData() {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('Estrutura inválida');
     }
+    const appointments = Array.isArray(parsed.appointments) ? parsed.appointments : [];
+    const clients = Array.isArray(parsed.clients)
+      ? parsed.clients
+      : migrateClientsFromAppointments(appointments);
+
     return {
       profile: parsed.profile ?? null,
       services: Array.isArray(parsed.services) && parsed.services.length > 0 ? parsed.services : DEFAULT_SERVICES,
-      appointments: Array.isArray(parsed.appointments) ? parsed.appointments : [],
+      clients,
+      appointments,
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
     };
   } catch {

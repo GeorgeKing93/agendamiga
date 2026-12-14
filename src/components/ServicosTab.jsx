@@ -1,12 +1,15 @@
 import { useState, useMemo } from 'react';
 import { Plus, Pencil, Trash2, MessageCircle, Sparkles, Users, Check, X } from 'lucide-react';
 import { formatBRL, formatDateShortBR } from '../utils/reminders';
+import { getClientAppointmentStats } from '../utils/clients';
 
 export default function ServicosTab({
   services,
+  clients = [],
   appointments,
   onSaveService,
   onDeleteService,
+  onDeleteClient,
 }) {
   const [subTab, setSubTab] = useState('servicos');
   const [editing, setEditing] = useState(null);
@@ -15,28 +18,19 @@ export default function ServicosTab({
   const [price, setPrice] = useState('');
   const [duration, setDuration] = useState('60');
 
-  const clients = useMemo(() => {
-    const map = new Map();
-    appointments.forEach((apt) => {
-      if (apt.status === 'cancelado') return;
-      const key = apt.clientName.trim().toLowerCase();
-      const existing = map.get(key) || {
-        name: apt.clientName.trim(),
-        phone: apt.clientPhone || '',
-        visits: 0,
-        totalSpent: 0,
-        lastDate: apt.date,
-      };
-      existing.visits += 1;
-      if (apt.status === 'pago') {
-        existing.totalSpent += Number(apt.price) || 0;
-      }
-      if (!existing.phone && apt.clientPhone) existing.phone = apt.clientPhone;
-      if (apt.date > existing.lastDate) existing.lastDate = apt.date;
-      map.set(key, existing);
-    });
-    return Array.from(map.values()).sort((a, b) => b.visits - a.visits);
-  }, [appointments]);
+  const enrichedClients = useMemo(() => {
+    return clients
+      .map((client) => ({
+        ...client,
+        stats: getClientAppointmentStats(client, appointments),
+      }))
+      .sort((a, b) => {
+        if (b.stats.visits !== a.stats.visits) {
+          return b.stats.visits - a.stats.visits;
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      });
+  }, [clients, appointments]);
 
   const openNew = () => {
     setEditing(null);
@@ -92,7 +86,7 @@ export default function ServicosTab({
           }`}
         >
           <Users className="w-3.5 h-3.5" />
-          <span>Clientes ({clients.length})</span>
+          <span>Clientes ({enrichedClients.length})</span>
         </button>
       </div>
 
@@ -142,18 +136,18 @@ export default function ServicosTab({
             ))}
           </div>
         </>
-      ) : clients.length === 0 ? (
+      ) : enrichedClients.length === 0 ? (
         <div className="bg-white rounded-3xl p-8 border border-[#EFE8E3] text-center">
           <p className="text-sm font-semibold text-[#2D2427]">
             Suas clientes aparecerão aqui
           </p>
           <p className="text-xs text-[#9B8B90] mt-1">
-            Conforme você marca atendimentos na Agenda, a lista de clientes é montada automaticamente.
+            Conforme você marca atendimentos na Agenda, o cadastro da cliente fica salvo aqui permanentemente.
           </p>
         </div>
       ) : (
         <div className="space-y-2.5">
-          {clients.map((c) => {
+          {enrichedClients.map((c) => {
             const digits = (c.phone || '').replace(/\D/g, '');
             const waUrl =
               digits.length >= 10
@@ -161,27 +155,52 @@ export default function ServicosTab({
                 : null;
             return (
               <div
-                key={c.name}
+                key={c.id}
                 className="bg-white rounded-2xl p-3.5 border border-[#EFE8E3] flex items-center justify-between gap-3"
               >
-                <div>
-                  <p className="font-bold text-sm text-[#2D2427]">{c.name}</p>
+                <div className="min-w-0">
+                  <p className="font-bold text-sm text-[#2D2427] truncate">
+                    {c.name}
+                  </p>
+                  {c.phone && (
+                    <p className="text-[11px] font-medium text-[#6E5F64] mt-0.5">
+                      {c.phone}
+                    </p>
+                  )}
                   <p className="text-[11px] text-[#9B8B90] mt-0.5">
-                    {c.visits} {c.visits === 1 ? 'atendimento' : 'atendimentos'} · Último:{' '}
-                    {formatDateShortBR(c.lastDate)} · Pago: {formatBRL(c.totalSpent)}
+                    {c.stats.visits > 0 ? (
+                      <>
+                        {c.stats.visits}{' '}
+                        {c.stats.visits === 1 ? 'atendimento' : 'atendimentos'} · Último:{' '}
+                        {formatDateShortBR(c.stats.lastDate)} · Pago:{' '}
+                        {formatBRL(c.stats.totalSpent)}
+                      </>
+                    ) : (
+                      'Sem atendimentos ainda'
+                    )}
                   </p>
                 </div>
-                {waUrl && (
-                  <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0"
-                    title="Chamar no WhatsApp"
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {waUrl && (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center"
+                      title="Chamar no WhatsApp"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteClient(c, c.stats)}
+                    className="w-9 h-9 rounded-xl bg-red-50 border border-red-100 text-red-500 flex items-center justify-center cursor-pointer"
+                    title="Excluir cliente"
                   >
-                    <MessageCircle className="w-4 h-4" />
-                  </a>
-                )}
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             );
           })}

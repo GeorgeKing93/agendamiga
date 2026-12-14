@@ -71,7 +71,8 @@ export default function PerfilTab({
           restored.profile.name.trim().length > 0 &&
           Array.isArray(restored.appointments) &&
           Array.isArray(restored.transactions) &&
-          Array.isArray(restored.services);
+          Array.isArray(restored.services) &&
+          (restored.clients === undefined || Array.isArray(restored.clients));
 
         if (!isValid) {
           setBackupError(
@@ -262,8 +263,11 @@ export default function PerfilTab({
           <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
             <p className="text-xs font-semibold text-amber-950 leading-relaxed">
               Restaurar backup com {pendingRestore.appointments.length}{' '}
-              {pendingRestore.appointments.length === 1 ? 'agendamento' : 'agendamentos'} e{' '}
-              {pendingRestore.transactions.length}{' '}
+              {pendingRestore.appointments.length === 1 ? 'agendamento' : 'agendamentos'}
+              {Array.isArray(pendingRestore.clients)
+                ? `, ${pendingRestore.clients.length} ${pendingRestore.clients.length === 1 ? 'cliente' : 'clientes'}`
+                : ''}{' '}
+              e {pendingRestore.transactions.length}{' '}
               {pendingRestore.transactions.length === 1 ? 'lançamento' : 'lançamentos'}? Isso substitui os dados atuais deste aparelho.
             </p>
             <div className="grid grid-cols-2 gap-2">
