@@ -54,7 +54,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const ms = toast.aptForAlarm || toast.onUndo ? 6000 : 3500;
+    const ms = toast.aptForAlarm ? 12000 : toast.onUndo ? 6000 : 3500;
     const timer = setTimeout(() => {
       setToast((curr) => (curr?.id === toast.id ? null : curr));
     }, ms);
@@ -144,6 +144,7 @@ export default function App() {
 
   const handleSaveAppointment = (aptPayload) => {
     if (aptPayload.id) {
+      let updatedAptForAlarm = null;
       setData((prev) => {
         const { clients: nextClients, clientId } = upsertClientFromAppointment(
           prev.clients,
@@ -156,6 +157,7 @@ export default function App() {
           ...aptPayload,
           clientId: clientId || aptPayload.clientId || null,
         };
+        updatedAptForAlarm = updatedApt;
         return {
           ...prev,
           clients: nextClients,
@@ -167,6 +169,7 @@ export default function App() {
       setToast({
         id: generateId('toast'),
         message: 'Agendamento atualizado!',
+        aptForAlarm: updatedAptForAlarm,
       });
     } else {
       let createdAptForAlarm = null;
@@ -463,7 +466,12 @@ export default function App() {
           </div>
 
           {toast.aptForAlarm && (
-            <div className="flex gap-2 mt-2.5">
+            <>
+              <p className="text-[11px] text-white/80 mt-2 leading-snug">
+                Quer ser lembrada mesmo com o app fechado? Adicione este
+                atendimento à agenda do celular:
+              </p>
+              <div className="flex gap-2 mt-2">
               <button
                 type="button"
                 onClick={() => {
@@ -486,7 +494,8 @@ export default function App() {
               >
                 Google Agenda
               </a>
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}
