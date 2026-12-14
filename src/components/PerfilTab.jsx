@@ -26,6 +26,8 @@ export default function PerfilTab({
     String(profile?.reminderMinutes ?? 30)
   );
   const [savedMsg, setSavedMsg] = useState('');
+  const [backupError, setBackupError] = useState('');
+  const [pendingRestore, setPendingRestore] = useState(null);
   const [notifStatus, setNotifStatus] = useState(
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
@@ -53,22 +55,46 @@ export default function PerfilTab({
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setBackupError('');
+    setPendingRestore(null);
     const reader = new FileReader();
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target.result);
         const restored = parsed?.data || parsed;
-        if (restored && (restored.appointments || restored.profile)) {
-          onRestoreBackup(restored);
-          setSavedMsg('Backup restaurado com sucesso!');
-          setTimeout(() => setSavedMsg(''), 3000);
+        const isValid =
+          restored &&
+          typeof restored === 'object' &&
+          !Array.isArray(restored) &&
+          restored.profile &&
+          typeof restored.profile.name === 'string' &&
+          restored.profile.name.trim().length > 0 &&
+          Array.isArray(restored.appointments) &&
+          Array.isArray(restored.transactions) &&
+          Array.isArray(restored.services);
+
+        if (!isValid) {
+          setBackupError(
+            'Arquivo inválido. Escolha um backup exportado por este aplicativo.'
+          );
+          return;
         }
+        setPendingRestore(restored);
       } catch {
-        alert('Arquivo de backup inválido.');
+        setBackupError('Não foi possível ler este arquivo. Verifique se é um JSON de backup válido.');
       }
     };
     reader.readAsText(file);
     e.target.value = '';
+  };
+
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
+    onRestoreBackup(pendingRestore);
+    setPendingRestore(null);
+    setBackupError('');
+    setSavedMsg('Backup restaurado com sucesso!');
+    setTimeout(() => setSavedMsg(''), 3500);
   };
 
   return (
@@ -178,6 +204,10 @@ export default function PerfilTab({
           )}
         </div>
 
+        <p className="text-[11px] text-[#6E5F64] leading-relaxed">
+          O aviso aparece enquanto o app estiver aberto. Para ser lembrada com o app fechado, use o botão de agenda (.ics/Google Agenda) ao salvar o atendimento.
+        </p>
+
         <div className="p-3 rounded-2xl bg-[#FAF7F5] border border-[#EFE8E3] flex items-start gap-2.5">
           <Smartphone className="w-4 h-4 text-[#B85D6E] shrink-0 mt-0.5" />
           <div className="text-[11px] text-[#6E5F64] leading-relaxed">
@@ -221,6 +251,39 @@ export default function PerfilTab({
             className="hidden"
           />
         </div>
+
+        {backupError && (
+          <p className="text-xs font-medium text-[#DC2626] bg-red-50 border border-red-100 px-3 py-2 rounded-xl">
+            {backupError}
+          </p>
+        )}
+
+        {pendingRestore && (
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
+            <p className="text-xs font-semibold text-amber-950 leading-relaxed">
+              Restaurar backup com {pendingRestore.appointments.length}{' '}
+              {pendingRestore.appointments.length === 1 ? 'agendamento' : 'agendamentos'} e{' '}
+              {pendingRestore.transactions.length}{' '}
+              {pendingRestore.transactions.length === 1 ? 'lançamento' : 'lançamentos'}? Isso substitui os dados atuais deste aparelho.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingRestore(null)}
+                className="h-9 rounded-xl bg-white border border-amber-200 text-amber-900 text-xs font-semibold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmRestore}
+                className="h-9 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Restaurar
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

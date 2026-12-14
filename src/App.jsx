@@ -45,6 +45,7 @@ export default function App() {
   const [editingAppointment, setEditingAppointment] = useState(null);
   const [toast, setToast] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
+  const [saveError, setSaveError] = useState(false);
   const notifiedIdsRef = useRef(new Set());
 
   useEffect(() => {
@@ -57,7 +58,8 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
-    saveAppData(data);
+    const ok = saveAppData(data);
+    setSaveError(!ok);
   }, [data]);
 
   // Lembrete via Web Notification enquanto o app estiver aberto
@@ -352,6 +354,16 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {/* Alerta visível se falhar ao salvar no aparelho */}
+      {saveError && (
+        <div
+          role="alert"
+          className="mx-4 mt-3 p-3 rounded-2xl bg-red-600 text-white text-xs font-semibold shadow-lg"
+        >
+          Não consegui salvar neste aparelho. Exporte um backup na aba Perfil.
+        </div>
+      )}
 
       {/* Aviso temporário de feedback + ações rápidas */}
       {toast && (

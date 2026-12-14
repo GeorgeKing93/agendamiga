@@ -23,10 +23,14 @@ export const INITIAL_STATE = {
 };
 
 export function loadAppData() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
     const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Estrutura inválida');
+    }
     return {
       profile: parsed.profile ?? null,
       services: Array.isArray(parsed.services) && parsed.services.length > 0 ? parsed.services : DEFAULT_SERVICES,
@@ -34,6 +38,13 @@ export function loadAppData() {
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
     };
   } catch {
+    if (raw) {
+      try {
+        localStorage.setItem(`${STORAGE_KEY}_corrompido_${Date.now()}`, raw);
+      } catch {
+        // Ignora se não houver espaço para copiar o conteúdo corrompido
+      }
+    }
     return INITIAL_STATE;
   }
 }
@@ -41,8 +52,10 @@ export function loadAppData() {
 export function saveAppData(data) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch (err) {
     console.error('Erro ao salvar dados localmente:', err);
+    return false;
   }
 }
 
