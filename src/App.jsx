@@ -87,10 +87,22 @@ export default function App() {
         const diff = aptTime.getTime() - now.getTime();
         if (diff > 0 && diff <= leadMs) {
           notifiedIdsRef.current.add(apt.id);
-          new Notification(`Atendimento em breve (${apt.time})`, {
+          const title = `Atendimento em breve (${apt.time})`;
+          const options = {
             body: `${apt.clientName} · ${apt.serviceName}`,
             icon: '/icon.svg',
-          });
+          };
+          try {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+              navigator.serviceWorker.ready
+                .then((reg) => reg.showNotification(title, options))
+                .catch(() => {});
+            } else {
+              new Notification(title, options);
+            }
+          } catch {
+            // Alguns navegadores mobile não permitem new Notification() direto
+          }
         }
       });
     };
