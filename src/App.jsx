@@ -336,6 +336,26 @@ export default function App() {
     });
   };
 
+  const handleUpdateClient = (clientId, { name, phone }) => {
+    setData((prev) => ({
+      ...prev,
+      clients: prev.clients.map((c) =>
+        c.id === clientId
+          ? { ...c, name, phone, updatedAt: new Date().toISOString() }
+          : c
+      ),
+      appointments: prev.appointments.map((a) =>
+        a.clientId === clientId
+          ? { ...a, clientName: name, clientPhone: phone }
+          : a
+      ),
+    }));
+    setToast({
+      id: generateId('toast'),
+      message: 'Cliente atualizada!',
+    });
+  };
+
   const handleDeleteClient = (client, stats) => {
     const hasApts = stats?.totalLinked > 0;
     setConfirmDialog({
@@ -542,6 +562,7 @@ export default function App() {
             onSaveService={handleSaveService}
             onDeleteService={handleDeleteService}
             onDeleteClient={handleDeleteClient}
+            onUpdateClient={handleUpdateClient}
           />
         )}
 
