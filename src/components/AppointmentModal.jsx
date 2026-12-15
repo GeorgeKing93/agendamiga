@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Calendar, Clock, User, Phone, DollarSign, Check, AlertTriangle } from 'lucide-react';
+import { X, Calendar, Clock, User, Phone, DollarSign, Check, AlertTriangle, ChevronDown } from 'lucide-react';
 import { PAYMENT_METHODS } from '../utils/storage';
 import {
   findTimeConflict,
@@ -33,6 +33,7 @@ export default function AppointmentModal({
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [pendingWarnings, setPendingWarnings] = useState([]);
+  const [showClientList, setShowClientList] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -62,6 +63,7 @@ export default function AppointmentModal({
     }
     setError('');
     setPendingWarnings([]);
+    setShowClientList(false);
   }, [isOpen, editingAppointment, initialDate, services]);
 
   if (!isOpen) return null;
@@ -83,6 +85,28 @@ export default function AppointmentModal({
     if (matched?.phone && !clientPhone) {
       setClientPhone(matched.phone);
     }
+  };
+
+  const normalizeText = (txt) =>
+    String(txt || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+
+  const filteredClients = (existingClients || [])
+    .filter((c) => {
+      const q = normalizeText(clientName);
+      if (!q) return true;
+      return normalizeText(c.name).includes(q);
+    })
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+  const handleSelectClient = (client) => {
+    setClientName(client.name);
+    setClientPhone(client.phone ? maskPhoneBR(client.phone) : '');
+    setError('');
+    setShowClientList(false);
   };
 
   const commitSave = (numericPrice) => {
@@ -176,21 +200,66 @@ export default function AppointmentModal({
                 Nome da cliente *
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-[#9B8B90] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-[#9B8B90] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  list="recent-clients-list"
                   value={clientName}
-                  onChange={(e) => handleClientNameChange(e.target.value)}
+                  onChange={(e) => {
+                    handleClientNameChange(e.target.value);
+                    setShowClientList(true);
+                  }}
+                  onFocus={() => setShowClientList(true)}
+                  onBlur={() =>
+                    setTimeout(() => setShowClientList(false), 150)
+                  }
                   placeholder="Ex: Maria Clara"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
+                  autoComplete="off"
+                  className="w-full h-11 pl-10 pr-10 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
                 />
-                <datalist id="recent-clients-list">
-                  {existingClients.map((c) => (
-                    <option key={c.name} value={c.name} />
-                  ))}
-                </datalist>
+                {(existingClients || []).length > 0 && (
+                  <button
+                    type="button"
+                    aria-label="Ver clientes cadastradas"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setShowClientList((v) => !v);
+                    }}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-[#9B8B90] flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 transition-transform ${showClientList ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                )}
+                {showClientList && filteredClients.length > 0 && (
+                  <div className="absolute z-20 left-0 right-0 mt-1.5 max-h-52 overflow-y-auto rounded-xl bg-white border border-[#E6DCD6] shadow-lg">
+                    {filteredClients.map((c) => (
+                      <button
+                        key={c.id || c.name}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleSelectClient(c);
+                        }}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-[#FAF7F5] cursor-pointer border-b border-[#F3ECE8] last:border-b-0"
+                      >
+                        <span className="block text-sm font-semibold text-[#2D2427]">
+                          {c.name}
+                        </span>
+                        <span className="block text-[11px] text-[#9B8B90]">
+                          {c.phone || 'Sem WhatsApp cadastrado'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
+              {(existingClients || []).length > 0 && (
+                <p className="text-[11px] text-[#9B8B90] mt-1">
+                  Toque na setinha ou comece a digitar para escolher uma
+                  cliente já cadastrada — o WhatsApp vem junto.
+                </p>
+              )}
             </div>
 
             <div>
