@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, Calendar, Clock, User, Phone, DollarSign, Check, AlertTriangle, ChevronDown } from 'lucide-react';
 import { PAYMENT_METHODS } from '../utils/storage';
 import {
@@ -34,6 +34,8 @@ export default function AppointmentModal({
   const [error, setError] = useState('');
   const [pendingWarnings, setPendingWarnings] = useState([]);
   const [showClientList, setShowClientList] = useState(false);
+  const [showServiceList, setShowServiceList] = useState(false);
+  const serviceDropdownRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -64,9 +66,30 @@ export default function AppointmentModal({
     setError('');
     setPendingWarnings([]);
     setShowClientList(false);
+    setShowServiceList(false);
   }, [isOpen, editingAppointment, initialDate, services]);
 
+  useEffect(() => {
+    if (!showServiceList) return;
+    const handlePointerDownOutside = (event) => {
+      if (
+        serviceDropdownRef.current &&
+        !serviceDropdownRef.current.contains(event.target)
+      ) {
+        setShowServiceList(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDownOutside);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDownOutside);
+    };
+  }, [showServiceList]);
+
   if (!isOpen) return null;
+
+  const selectedService = services.find(
+    (srv) => srv.id === serviceId && srv.name === serviceName
+  );
 
   const handleSelectService = (srv) => {
     setServiceId(srv.id);
@@ -74,6 +97,7 @@ export default function AppointmentModal({
     setPrice(String(srv.price));
     setDuration(String(srv.duration));
     setPendingWarnings([]);
+    setShowServiceList(false);
   };
 
   const handleClientNameChange = (val) => {
@@ -285,24 +309,79 @@ export default function AppointmentModal({
             <label className="block text-xs font-semibold text-[#6E5F64] mb-1.5">
               Procedimento *
             </label>
-            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-              {services.map((srv) => {
-                const active = serviceId === srv.id && serviceName === srv.name;
-                return (
-                  <button
-                    key={srv.id}
-                    type="button"
-                    onClick={() => handleSelectService(srv)}
-                    className={`shrink-0 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                      active
-                        ? 'bg-[#B85D6E] text-white border-[#B85D6E]'
-                        : 'bg-white text-[#2D2427] border-[#E6DCD6]'
-                    }`}
-                  >
-                    {srv.name} · R$ {srv.price}
-                  </button>
-                );
-              })}
+            <div className="relative" ref={serviceDropdownRef}>
+              <button
+                type="button"
+                aria-expanded={showServiceList}
+                aria-haspopup="listbox"
+                onClick={() => setShowServiceList((v) => !v)}
+                className={`w-full h-11 px-3.5 rounded-xl bg-white border text-sm flex items-center justify-between gap-2 cursor-pointer transition ${
+                  showServiceList ? 'border-[#B85D6E]' : 'border-[#E6DCD6]'
+                }`}
+              >
+                <span
+                  className={`truncate ${
+                    selectedService
+                      ? 'text-[#2D2427] font-medium'
+                      : 'text-[#9B8B90]'
+                  }`}
+                >
+                  {selectedService
+                    ? `${selectedService.name} · R$ ${selectedService.price}`
+                    : 'Selecione o procedimento'}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#9B8B90] shrink-0 transition-transform ${
+                    showServiceList ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {showServiceList && (
+                <div
+                  role="listbox"
+                  className="absolute z-20 left-0 right-0 mt-1.5 max-h-52 overflow-y-auto rounded-xl bg-white border border-[#E6DCD6] shadow-lg"
+                >
+                  {services.length === 0 ? (
+                    <p className="px-3.5 py-3 text-xs text-[#9B8B90]">
+                      Nenhum procedimento cadastrado.
+                    </p>
+                  ) : (
+                    services.map((srv) => {
+                      const active =
+                        serviceId === srv.id && serviceName === srv.name;
+                      return (
+                        <button
+                          key={srv.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => handleSelectService(srv)}
+                          className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer border-b border-[#F3ECE8] last:border-b-0 transition ${
+                            active ? 'bg-[#FAF7F5]' : 'hover:bg-[#FAF7F5]'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <span
+                              className={`block text-sm font-semibold truncate ${
+                                active ? 'text-[#B85D6E]' : 'text-[#2D2427]'
+                              }`}
+                            >
+                              {srv.name}
+                            </span>
+                            <span className="block text-[11px] text-[#9B8B90]">
+                              R$ {srv.price} · {srv.duration} min
+                            </span>
+                          </div>
+                          {active && (
+                            <Check className="w-4 h-4 text-[#B85D6E] shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
             <input
               type="text"
