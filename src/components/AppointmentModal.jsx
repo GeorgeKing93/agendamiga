@@ -532,7 +532,7 @@ export default function AppointmentModal({
                 placeholder="Nome do procedimento"
                 className="w-full h-10 px-3.5 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
               />
-              <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)_auto] gap-2">
                 <input
                   type="number"
                   inputMode="decimal"
@@ -540,12 +540,12 @@ export default function AppointmentModal({
                   value={customPrice}
                   onChange={(e) => setCustomPrice(e.target.value)}
                   placeholder="Valor (R$)"
-                  className="h-10 px-3 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
+                  className="h-10 w-full min-w-0 px-3 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
                 />
                 <select
                   value={customDuration}
                   onChange={(e) => setCustomDuration(e.target.value)}
-                  className="h-10 px-2.5 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
+                  className="h-10 w-full min-w-0 px-2 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
                 >
                   <option value="30">30 min</option>
                   <option value="45">45 min</option>
@@ -556,7 +556,7 @@ export default function AppointmentModal({
                 <button
                   type="button"
                   onClick={handleAddCustomService}
-                  className="h-10 px-3.5 rounded-xl bg-[#B85D6E] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="h-10 px-3 rounded-xl bg-[#B85D6E] text-white text-xs font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Adicionar
