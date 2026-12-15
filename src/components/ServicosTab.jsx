@@ -337,11 +337,20 @@ export default function ServicosTab({
                   onChange={(e) => setDuration(e.target.value)}
                   className="w-full h-11 px-3 rounded-xl bg-white border border-[#E6DCD6] text-sm"
                 >
+                  <option value="15">15 min</option>
                   <option value="30">30 min</option>
                   <option value="45">45 min</option>
                   <option value="60">1 hora</option>
                   <option value="90">1h 30min</option>
                   <option value="120">2 horas</option>
+                  <option value="150">2h 30min</option>
+                  <option value="180">3 horas</option>
+                  <option value="210">3h 30min</option>
+                  <option value="240">4 horas</option>
+                  <option value="270">4h 30min</option>
+                  <option value="300">5 horas</option>
+                  <option value="330">5h 30min</option>
+                  <option value="360">6 horas</option>
                 </select>
               </div>
               <button
