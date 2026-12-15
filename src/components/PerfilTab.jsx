@@ -33,6 +33,15 @@ export default function PerfilTab({
   );
   const fileInputRef = useRef(null);
 
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isSafariIOS =
+    isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+  const isInstalled =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true);
+
   const handleSave = (e) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -212,8 +221,37 @@ export default function PerfilTab({
         <div className="p-3 rounded-2xl bg-[#FAF7F5] border border-[#EFE8E3] flex items-start gap-2.5">
           <Smartphone className="w-4 h-4 text-[#B85D6E] shrink-0 mt-0.5" />
           <div className="text-[11px] text-[#6E5F64] leading-relaxed">
-            <strong className="text-[#2D2427]">Como instalar como aplicativo:</strong> no Chrome (Android) toque nos 3 pontinhos e em{' '}
-            <em>"Adicionar à tela inicial"</em>. No iPhone (Safari), toque em <em>Compartilhar → Adicionar à Tela de Início</em>.
+            {isInstalled ? (
+              <>
+                <strong className="text-[#2D2427]">App instalado ✓</strong>{' '}
+                Você já está usando o aplicativo instalado neste aparelho.
+              </>
+            ) : isIOS && !isSafariIOS ? (
+              <>
+                <strong className="text-[#2D2427]">Como instalar no iPhone:</strong>{' '}
+                pelo Chrome do iPhone não dá — a Apple só permite pelo{' '}
+                <em>Safari</em>. Abra <em>agendamiga.netlify.app</em> no
+                Safari, toque em <em>Compartilhar</em> (quadrado com seta) e
+                em <em>"Adicionar à Tela de Início"</em>. Atenção: os dados
+                ficam salvos neste navegador; para levar sua agenda, exporte
+                o backup aqui embaixo e restaure no app instalado.
+              </>
+            ) : isIOS ? (
+              <>
+                <strong className="text-[#2D2427]">Como instalar no iPhone:</strong>{' '}
+                toque em <em>Compartilhar</em> (quadrado com seta, embaixo) e
+                em <em>"Adicionar à Tela de Início"</em>, depois em{' '}
+                <em>Adicionar</em>. O ícone aparece na tela inicial como um
+                aplicativo.
+              </>
+            ) : (
+              <>
+                <strong className="text-[#2D2427]">Como instalar como aplicativo:</strong>{' '}
+                no Chrome (Android) toque nos 3 pontinhos e em{' '}
+                <em>"Adicionar à tela inicial"</em>. No iPhone, abra no Safari
+                e toque em <em>Compartilhar → Adicionar à Tela de Início</em>.
+              </>
+            )}
           </div>
         </div>
       </div>
