@@ -51,13 +51,14 @@ export default function AppointmentModal({
       setPaymentMethod(editingAppointment.paymentMethod || 'pix');
       setNotes(editingAppointment.notes || '');
     } else {
-      const firstService = services[0];
+      // Novo agendamento abre sem procedimento: a profissional escolhe
+      // no seletor (ou digita um livre), nada vem pre-preenchido.
       setClientName('');
       setClientPhone('');
-      setServiceId(firstService?.id || '');
-      setServiceName(firstService?.name || '');
-      setPrice(firstService ? String(firstService.price) : '');
-      setDuration(firstService ? String(firstService.duration) : '60');
+      setServiceId('');
+      setServiceName('');
+      setPrice('');
+      setDuration('60');
       setDate(initialDate || todayISO());
       setTime(getNextFullHour());
       setPaymentMethod('pix');
@@ -160,7 +161,7 @@ export default function AppointmentModal({
       return;
     }
     const numericPrice = Number(String(price).replace(',', '.'));
-    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+    if (String(price).trim() === '' || Number.isNaN(numericPrice) || numericPrice < 0) {
       setError('Informe um valor válido.');
       return;
     }
