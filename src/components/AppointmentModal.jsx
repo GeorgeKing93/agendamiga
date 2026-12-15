@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { X, Calendar, Clock, User, Phone, DollarSign, Check, AlertTriangle, ChevronDown } from 'lucide-react';
+import { X, Calendar, Clock, User, Phone, DollarSign, Check, AlertTriangle, ChevronDown, Plus } from 'lucide-react';
 import { PAYMENT_METHODS } from '../utils/storage';
 import {
   findTimeConflict,
@@ -35,6 +35,10 @@ export default function AppointmentModal({
   const [pendingWarnings, setPendingWarnings] = useState([]);
   const [showClientList, setShowClientList] = useState(false);
   const [showServiceList, setShowServiceList] = useState(false);
+  const [selectedServices, setSelectedServices] = useState([]);
+  const [customName, setCustomName] = useState('');
+  const [customPrice, setCustomPrice] = useState('');
+  const [customDuration, setCustomDuration] = useState('60');
   const serviceDropdownRef = useRef(null);
 
   useEffect(() => {
@@ -46,6 +50,28 @@ export default function AppointmentModal({
       setServiceName(editingAppointment.serviceName || '');
       setPrice(String(editingAppointment.price ?? ''));
       setDuration(String(editingAppointment.duration ?? 60));
+      setSelectedServices(
+        Array.isArray(editingAppointment.services) &&
+          editingAppointment.services.length > 0
+          ? editingAppointment.services.map((it, idx) => ({
+              key: it.key || `srv-${idx}-${it.id || it.name}`,
+              id: it.id || '',
+              name: it.name,
+              price: Number(it.price) || 0,
+              duration: Number(it.duration) || 60,
+            }))
+          : editingAppointment.serviceName
+            ? [
+                {
+                  key: `srv-0-${editingAppointment.serviceId || editingAppointment.serviceName}`,
+                  id: editingAppointment.serviceId || '',
+                  name: editingAppointment.serviceName,
+                  price: Number(editingAppointment.price) || 0,
+                  duration: Number(editingAppointment.duration) || 60,
+                },
+              ]
+            : []
+      );
       setDate(editingAppointment.date || todayISO());
       setTime(editingAppointment.time || getNextFullHour());
       setPaymentMethod(editingAppointment.paymentMethod || 'pix');
@@ -59,6 +85,7 @@ export default function AppointmentModal({
       setServiceName('');
       setPrice('');
       setDuration('60');
+      setSelectedServices([]);
       setDate(initialDate || todayISO());
       setTime(getNextFullHour());
       setPaymentMethod('pix');
@@ -68,6 +95,9 @@ export default function AppointmentModal({
     setPendingWarnings([]);
     setShowClientList(false);
     setShowServiceList(false);
+    setCustomName('');
+    setCustomPrice('');
+    setCustomDuration('60');
   }, [isOpen, editingAppointment, initialDate, services]);
 
   useEffect(() => {
@@ -88,18 +118,81 @@ export default function AppointmentModal({
 
   if (!isOpen) return null;
 
-  const selectedService = services.find(
-    (srv) => srv.id === serviceId && srv.name === serviceName
-  );
+  const applyServiceList = (list) => {
+    setSelectedServices(list);
+    setServiceName(list.map((it) => it.name).join(' + '));
+    setServiceId(list[0]?.id || '');
+    setPrice(
+      list.length
+        ? String(list.reduce((sum, it) => sum + (Number(it.price) || 0), 0))
+        : ''
+    );
+    setDuration(
+      list.length
+        ? String(list.reduce((sum, it) => sum + (Number(it.duration) || 0), 0))
+        : '60'
+    );
+    setPendingWarnings([]);
+    setError('');
+  };
 
   const handleSelectService = (srv) => {
-    setServiceId(srv.id);
-    setServiceName(srv.name);
-    setPrice(String(srv.price));
-    setDuration(String(srv.duration));
-    setPendingWarnings([]);
+    // Adiciona a lista do atendimento (da pra juntar varios procedimentos:
+    // valor e duracao somam, e o conflito usa o tempo total).
+    applyServiceList([
+      ...selectedServices,
+      {
+        key: `srv-${Date.now()}-${srv.id}`,
+        id: srv.id,
+        name: srv.name,
+        price: Number(srv.price) || 0,
+        duration: Number(srv.duration) || 60,
+      },
+    ]);
     setShowServiceList(false);
   };
+
+  const handleAddCustomService = () => {
+    const name = customName.trim();
+    const numeric = Number(String(customPrice).replace(',', '.'));
+    if (!name) {
+      setError('Digite o nome do procedimento não cadastrado.');
+      return;
+    }
+    if (String(customPrice).trim() === '' || Number.isNaN(numeric) || numeric < 0) {
+      setError('Informe o valor do procedimento não cadastrado.');
+      return;
+    }
+    applyServiceList([
+      ...selectedServices,
+      {
+        key: `custom-${Date.now()}`,
+        id: '',
+        name,
+        price: numeric,
+        duration: Number(customDuration) || 60,
+      },
+    ]);
+    setCustomName('');
+    setCustomPrice('');
+    setCustomDuration('60');
+  };
+
+  const handleRemoveService = (key) => {
+    applyServiceList(selectedServices.filter((it) => it.key !== key));
+  };
+
+  const formatDurationLabel = (mins) => {
+    const m = Number(mins) || 0;
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return rest ? `${h}h ${rest}min` : h === 1 ? '1 hora' : `${h} horas`;
+  };
+
+  const endTimeLabel = minutesToTime(
+    timeToMinutes(time || '09:00') + (Number(duration) || 0)
+  );
 
   const handleClientNameChange = (val) => {
     setClientName(val);
@@ -141,6 +234,12 @@ export default function AppointmentModal({
       clientPhone: clientPhone.trim(),
       serviceId,
       serviceName: serviceName.trim(),
+      services: selectedServices.map(({ id, name, price: p, duration: d }) => ({
+        id,
+        name,
+        price: p,
+        duration: d,
+      })),
       price: numericPrice,
       duration: Number(duration) || 60,
       date,
@@ -156,8 +255,8 @@ export default function AppointmentModal({
       setError('Informe o nome da cliente.');
       return;
     }
-    if (!serviceName.trim()) {
-      setError('Escolha ou digite o procedimento.');
+    if (selectedServices.length === 0 || !serviceName.trim()) {
+      setError('Escolha ou adicione pelo menos um procedimento.');
       return;
     }
     const numericPrice = Number(String(price).replace(',', '.'));
@@ -308,7 +407,10 @@ export default function AppointmentModal({
           {/* Procedimento */}
           <div>
             <label className="block text-xs font-semibold text-[#6E5F64] mb-1.5">
-              Procedimento *
+              Procedimentos *{' '}
+              <span className="font-normal text-[#9B8B90]">
+                (pode juntar mais de um no mesmo atendimento)
+              </span>
             </label>
             <div className="relative" ref={serviceDropdownRef}>
               <button
@@ -322,13 +424,13 @@ export default function AppointmentModal({
               >
                 <span
                   className={`truncate ${
-                    selectedService
+                    selectedServices.length
                       ? 'text-[#2D2427] font-medium'
                       : 'text-[#9B8B90]'
                   }`}
                 >
-                  {selectedService
-                    ? `${selectedService.name} · R$ ${selectedService.price}`
+                  {selectedServices.length
+                    ? 'Adicionar outro procedimento'
                     : 'Selecione o procedimento'}
                 </span>
                 <ChevronDown
@@ -349,8 +451,9 @@ export default function AppointmentModal({
                     </p>
                   ) : (
                     services.map((srv) => {
-                      const active =
-                        serviceId === srv.id && serviceName === srv.name;
+                      const active = selectedServices.some(
+                        (it) => it.id === srv.id
+                      );
                       return (
                         <button
                           key={srv.id}
@@ -384,16 +487,82 @@ export default function AppointmentModal({
                 </div>
               )}
             </div>
-            <input
-              type="text"
-              value={serviceName}
-              onChange={(e) => {
-                setServiceName(e.target.value);
-                setServiceId('');
-              }}
-              placeholder="Ou digite outro procedimento"
-              className="w-full h-10 px-3.5 mt-2 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
-            />
+            {selectedServices.length > 0 && (
+              <div className="mt-2 space-y-1.5">
+                {selectedServices.map((it) => (
+                  <div
+                    key={it.key}
+                    className="flex items-center justify-between gap-2 bg-white border border-[#E6DCD6] rounded-xl px-3.5 py-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="block text-sm font-semibold text-[#2D2427] truncate">
+                        {it.name}
+                      </span>
+                      <span className="block text-[11px] text-[#9B8B90]">
+                        R$ {it.price} · {formatDurationLabel(it.duration)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Remover ${it.name}`}
+                      onClick={() => handleRemoveService(it.key)}
+                      className="w-8 h-8 rounded-lg bg-red-50 border border-red-100 text-red-500 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+                {selectedServices.length > 1 && (
+                  <p className="text-[11px] font-semibold text-[#B85D6E] px-1">
+                    Total: R$ {price} · {formatDurationLabel(duration)} de
+                    atendimento
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="mt-2.5 bg-white/60 border border-dashed border-[#E6DCD6] rounded-xl p-2.5 space-y-2">
+              <p className="text-[11px] font-semibold text-[#6E5F64]">
+                Procedimento não cadastrado
+              </p>
+              <input
+                type="text"
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="Nome do procedimento"
+                className="w-full h-10 px-3.5 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
+              />
+              <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  value={customPrice}
+                  onChange={(e) => setCustomPrice(e.target.value)}
+                  placeholder="Valor (R$)"
+                  className="h-10 px-3 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
+                />
+                <select
+                  value={customDuration}
+                  onChange={(e) => setCustomDuration(e.target.value)}
+                  className="h-10 px-2.5 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
+                >
+                  <option value="30">30 min</option>
+                  <option value="45">45 min</option>
+                  <option value="60">1 hora</option>
+                  <option value="90">1h 30min</option>
+                  <option value="120">2 horas</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={handleAddCustomService}
+                  className="h-10 px-3.5 rounded-xl bg-[#B85D6E] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Adicionar
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Data e Hora */}
@@ -441,7 +610,7 @@ export default function AppointmentModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[#6E5F64] mb-1">
-                Valor (R$)
+                Valor total (R$)
               </label>
               <div className="relative">
                 <DollarSign className="w-4 h-4 text-[#9B8B90] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -459,7 +628,7 @@ export default function AppointmentModal({
 
             <div>
               <label className="block text-xs font-semibold text-[#6E5F64] mb-1">
-                Duração (min)
+                Duração total
               </label>
               <select
                 value={duration}
@@ -469,12 +638,26 @@ export default function AppointmentModal({
                 }}
                 className="w-full h-11 px-3 rounded-xl bg-white border border-[#E6DCD6] text-sm focus:outline-none focus:border-[#B85D6E]"
               >
-                <option value="30">30 min</option>
-                <option value="45">45 min</option>
-                <option value="60">1 hora</option>
-                <option value="90">1h 30min</option>
-                <option value="120">2 horas</option>
+                {[15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240]
+                  .concat(
+                    [15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240].includes(
+                      Number(duration)
+                    )
+                      ? []
+                      : [Number(duration) || 60]
+                  )
+                  .sort((a, b) => a - b)
+                  .map((m) => (
+                    <option key={m} value={String(m)}>
+                      {formatDurationLabel(m)}
+                    </option>
+                  ))}
               </select>
+              {selectedServices.length > 0 && (
+                <p className="text-[11px] text-[#9B8B90] mt-1">
+                  Começa {time} · termina às {endTimeLabel}
+                </p>
+              )}
             </div>
           </div>
 
