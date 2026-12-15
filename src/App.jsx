@@ -144,7 +144,7 @@ export default function App() {
 
   const handleSaveAppointment = (aptPayload) => {
     if (aptPayload.id) {
-      let updatedAptForAlarm = null;
+      const updatedAptForAlarm = { ...aptPayload };
       setData((prev) => {
         const { clients: nextClients, clientId } = upsertClientFromAppointment(
           prev.clients,
@@ -157,7 +157,6 @@ export default function App() {
           ...aptPayload,
           clientId: clientId || aptPayload.clientId || null,
         };
-        updatedAptForAlarm = updatedApt;
         return {
           ...prev,
           clients: nextClients,
@@ -172,7 +171,12 @@ export default function App() {
         aptForAlarm: updatedAptForAlarm,
       });
     } else {
-      let createdAptForAlarm = null;
+      const createdId = generateId('apt');
+      const createdAptForAlarm = {
+        ...aptPayload,
+        id: createdId,
+        status: 'agendado',
+      };
       setData((prev) => {
         const { clients: nextClients, clientId } = upsertClientFromAppointment(
           prev.clients,
@@ -183,12 +187,11 @@ export default function App() {
         );
         const savedRecord = {
           ...aptPayload,
-          id: generateId('apt'),
+          id: createdId,
           clientId,
           status: 'agendado',
           createdAt: new Date().toISOString(),
         };
-        createdAptForAlarm = savedRecord;
         return {
           ...prev,
           clients: nextClients,
