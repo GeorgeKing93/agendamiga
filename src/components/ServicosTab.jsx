@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Plus, Pencil, Trash2, MessageCircle, Sparkles, Users, Check, X } from 'lucide-react';
-import { formatBRL, formatDateShortBR } from '../utils/reminders';
+import { formatBRL, formatDateShortBR, maskPhoneBR } from '../utils/reminders';
 import { getClientAppointmentStats } from '../utils/clients';
 
 export default function ServicosTab({
@@ -10,6 +10,7 @@ export default function ServicosTab({
   onSaveService,
   onDeleteService,
   onDeleteClient,
+  onUpdateClient,
 }) {
   const [subTab, setSubTab] = useState('servicos');
   const [editing, setEditing] = useState(null);
@@ -17,6 +18,9 @@ export default function ServicosTab({
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [duration, setDuration] = useState('60');
+  const [editingClient, setEditingClient] = useState(null);
+  const [clientName, setClientName] = useState('');
+  const [clientPhone, setClientPhone] = useState('');
 
   const enrichedClients = useMemo(() => {
     return clients
@@ -46,6 +50,22 @@ export default function ServicosTab({
     setPrice(String(srv.price));
     setDuration(String(srv.duration));
     setShowForm(true);
+  };
+
+  const openEditClient = (client) => {
+    setEditingClient(client);
+    setClientName(client.name || '');
+    setClientPhone(client.phone ? maskPhoneBR(client.phone) : '');
+  };
+
+  const handleSubmitClient = (e) => {
+    e.preventDefault();
+    if (!clientName.trim() || !editingClient) return;
+    onUpdateClient?.(editingClient.id, {
+      name: clientName.trim(),
+      phone: clientPhone.trim(),
+    });
+    setEditingClient(null);
   };
 
   const handleSubmit = (e) => {
@@ -162,9 +182,13 @@ export default function ServicosTab({
                   <p className="font-bold text-sm text-[#2D2427] truncate">
                     {c.name}
                   </p>
-                  {c.phone && (
+                  {c.phone ? (
                     <p className="text-[11px] font-medium text-[#6E5F64] mt-0.5">
                       {c.phone}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] font-medium text-[#B85D6E] mt-0.5">
+                      Sem WhatsApp — toque no lápis para adicionar
                     </p>
                   )}
                   <p className="text-[11px] text-[#9B8B90] mt-0.5">
@@ -194,6 +218,14 @@ export default function ServicosTab({
                   )}
                   <button
                     type="button"
+                    onClick={() => openEditClient(c)}
+                    className="w-9 h-9 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-[#6E5F64] flex items-center justify-center cursor-pointer"
+                    title="Editar cliente"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onDeleteClient(c, c.stats)}
                     className="w-9 h-9 rounded-xl bg-red-50 border border-red-100 text-red-500 flex items-center justify-center cursor-pointer"
                     title="Excluir cliente"
@@ -204,6 +236,64 @@ export default function ServicosTab({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {editingClient && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-end justify-center">
+          <div className="w-full max-w-md bg-[#FAF7F5] rounded-t-3xl p-5 animate-slide-up">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-display text-lg font-bold text-[#2D2427]">
+                Editar Cliente
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingClient(null)}
+                className="w-8 h-8 rounded-full bg-white border border-[#EFE8E3] flex items-center justify-center text-[#6E5F64] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitClient} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#6E5F64] mb-1">
+                  Nome da cliente
+                </label>
+                <input
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="Ex: Maria Clara"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#E6DCD6] text-sm"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#6E5F64] mb-1">
+                  WhatsApp da cliente
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={clientPhone}
+                  onChange={(e) => setClientPhone(maskPhoneBR(e.target.value))}
+                  placeholder="(11) 99999-9999"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#E6DCD6] text-sm"
+                />
+                <p className="text-[11px] text-[#9B8B90] mt-1">
+                  Com o WhatsApp salvo, o lembrete do atendimento já sai
+                  endereçado para ela.
+                </p>
+              </div>
+              <button
+                type="submit"
+                className="w-full h-12 rounded-2xl bg-[#B85D6E] text-white font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>Salvar cliente</span>
+              </button>
+            </form>
+          </div>
         </div>
       )}
 
