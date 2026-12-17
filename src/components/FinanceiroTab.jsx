@@ -22,7 +22,8 @@ import { PAYMENT_METHODS } from '../utils/storage';
 const PERIODS = [
   { id: 'hoje', label: 'Hoje' },
   { id: 'semana', label: '7 dias' },
-  { id: 'mes', label: 'Por mês' },
+  { id: 'mes', label: 'Mês' },
+  { id: 'ano', label: 'Ano' },
   { id: 'tudo', label: 'Tudo' },
 ];
 
@@ -56,7 +57,12 @@ export default function FinanceiroTab({
   const today = todayISO();
   const [period, setPeriod] = useState('mes');
   const [selectedMonth, setSelectedMonth] = useState(() => today.slice(0, 7));
+  const [customMode, setCustomMode] = useState(null); // 'dia' | 'mes' | 'ano'
+  const [customDay, setCustomDay] = useState(today);
+  const [customMonth, setCustomMonth] = useState(() => today.slice(0, 7));
+  const [customYear, setCustomYear] = useState(() => today.slice(0, 4));
   const [showModal, setShowModal] = useState(false);
+  const [showMethods, setShowMethods] = useState(false);
   const [txType, setTxType] = useState('despesa');
   const [txDesc, setTxDesc] = useState('');
   const [txAmount, setTxAmount] = useState('');
@@ -70,6 +76,13 @@ export default function FinanceiroTab({
     if (period === 'hoje') return isoDate === today;
     if (period === 'semana') return isoDate >= weekStart && isoDate <= today;
     if (period === 'mes') return isoDate.startsWith(selectedMonth);
+    if (period === 'ano') return isoDate.startsWith(today.slice(0, 4));
+    if (period === 'custom') {
+      if (customMode === 'dia') return isoDate === customDay;
+      if (customMode === 'mes') return isoDate.startsWith(customMonth);
+      if (customMode === 'ano') return isoDate.startsWith(customYear);
+      return true;
+    }
     return true;
   };
 
@@ -138,7 +151,7 @@ export default function FinanceiroTab({
       byMethod,
       entries,
     };
-  }, [appointments, transactions, period, today, selectedMonth, weekStart]);
+  }, [appointments, transactions, period, today, selectedMonth, weekStart, customMode, customDay, customMonth, customYear]);
 
   const handleSaveTx = (e) => {
     e.preventDefault();
@@ -158,95 +171,6 @@ export default function FinanceiroTab({
 
   return (
     <div className="space-y-4 pb-24">
-      {/* Filtro de período */}
-      <div className="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#EFE8E3]">
-        {PERIODS.map((p) => {
-          const active = period === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPeriod(p.id)}
-              className={`h-9 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                active
-                  ? 'bg-[#B85D6E] text-white shadow-xs'
-                  : 'text-[#6E5F64] hover:bg-[#FAF7F5]'
-              }`}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Seletor de mês quando "Por mês" está ativo */}
-      {period === 'mes' && (() => {
-        const [selYear, selMonth] = selectedMonth.split('-');
-        const currentYear = Number(today.slice(0, 4));
-        const dataYears = [
-          ...appointments.map((a) => Number(a.date?.slice(0, 4))),
-          ...transactions.map((t) => Number(t.date?.slice(0, 4))),
-        ].filter((y) => !Number.isNaN(y) && y > 2000);
-        const startYear = Math.min(currentYear - 2, ...dataYears);
-        const yearOptions = [];
-        for (let y = startYear; y <= currentYear; y++) {
-          yearOptions.push(String(y));
-        }
-        if (!yearOptions.includes(selYear)) {
-          yearOptions.push(selYear);
-          yearOptions.sort();
-        }
-        return (
-          <div className="bg-white rounded-2xl p-2 border border-[#EFE8E3] flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-              className="w-9 h-9 rounded-xl bg-[#FAF7F5] text-[#2D2427] flex items-center justify-center shrink-0 cursor-pointer"
-              aria-label="Mês anterior"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div className="flex-1 grid grid-cols-2 gap-1.5">
-              <select
-                value={selMonth}
-                onChange={(e) => setSelectedMonth(`${selYear}-${e.target.value}`)}
-                aria-label="Selecionar mês"
-                className="h-9 px-2.5 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-xs font-bold text-[#2D2427] focus:outline-none focus:border-[#B85D6E] cursor-pointer"
-              >
-                {MONTH_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={selYear}
-                onChange={(e) => setSelectedMonth(`${e.target.value}-${selMonth}`)}
-                aria-label="Selecionar ano"
-                className="h-9 px-2.5 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-xs font-bold text-[#2D2427] focus:outline-none focus:border-[#B85D6E] cursor-pointer"
-              >
-                {yearOptions.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-              className="w-9 h-9 rounded-xl bg-[#FAF7F5] text-[#2D2427] flex items-center justify-center shrink-0 cursor-pointer"
-              aria-label="Próximo mês"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        );
-      })()}
-
       {/* Card principal Lucro */}
       <div className="bg-[#2D2427] text-white rounded-3xl p-5 shadow-lg">
         <div className="flex items-center justify-between">
@@ -299,47 +223,74 @@ export default function FinanceiroTab({
         </div>
       </div>
 
-      {/* Recebimentos por forma de pagamento */}
-      <div className="bg-white rounded-3xl p-4 border border-[#EFE8E3]">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#6E5F64] mb-3">
-          Recebido por forma de pagamento
-        </h3>
-        <div className="space-y-2.5">
-          {PAYMENT_METHODS.map((pm) => {
-            const val = summary.byMethod[pm.id] || 0;
-            const pct =
-              summary.totalReceived > 0
-                ? Math.round((val / summary.totalReceived) * 100)
-                : 0;
-            return (
-              <div key={pm.id}>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="font-semibold text-[#2D2427]">{pm.label}</span>
-                  <span className="font-bold text-[#2D2427]">
-                    {formatBRL(val)}{' '}
-                    <span className="text-[#9B8B90] font-normal">({pct}%)</span>
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-[#FAF7F5] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#B85D6E] transition-all"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {/* Filtro de período */}
+      <div className="grid grid-cols-5 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#EFE8E3]">
+        {PERIODS.map((p) => {
+          const active = period === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => { setPeriod(p.id); setCustomMode(null); }}
+              className={`h-9 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                active
+                  ? 'bg-[#B85D6E] text-white shadow-xs'
+                  : 'text-[#6E5F64] hover:bg-[#FAF7F5]'
+              }`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Outra data: dia, mês ou ano específico */}
+      <div className="bg-white rounded-2xl p-2 border border-[#EFE8E3]">
+        <button
+          type="button"
+          onClick={() => setPeriod(period === 'custom' ? 'mes' : 'custom')}
+          className={`w-full h-9 rounded-xl text-xs font-semibold cursor-pointer ${period === 'custom' ? 'bg-[#B85D6E] text-white' : 'bg-[#FAF7F5] text-[#6E5F64]'}`}
+        >
+          Outra data
+        </button>
+        {period === 'custom' && (
+          <div className="mt-2 space-y-2">
+            <div className="grid grid-cols-3 gap-1.5">
+              {[['dia','Um dia'],['mes','Um mês'],['ano','Um ano']].map(([id,label]) => (
+                <button key={id} type="button" onClick={() => setCustomMode(id)}
+                  className={`h-9 rounded-xl text-xs font-semibold cursor-pointer ${customMode === id ? 'bg-[#2D2427] text-white' : 'bg-[#FAF7F5] text-[#6E5F64]'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {customMode === 'dia' && (
+              <input type="date" value={customDay} onChange={(e) => setCustomDay(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm" />
+            )}
+            {customMode === 'mes' && (
+              <input type="month" value={customMonth} onChange={(e) => setCustomMonth(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm" />
+            )}
+            {customMode === 'ano' && (
+              <select value={customYear} onChange={(e) => setCustomYear(e.target.value)} aria-label="Selecionar ano"
+                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm font-bold cursor-pointer">
+                {Array.from({ length: 7 }, (_, i) => String(Number(today.slice(0, 4)) - 2 + i)).map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Botão lançar gasto ou entrada extra */}
       <button
         type="button"
         onClick={() => setShowModal(true)}
-        className="w-full h-11 rounded-2xl bg-white border border-[#E6DCD6] text-[#2D2427] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#FAF7F5] cursor-pointer"
+        className="w-full h-12 rounded-2xl bg-[#B85D6E] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.99] cursor-pointer"
       >
-        <Plus className="w-4 h-4 text-[#B85D6E]" />
-        <span>Lançar despesa (produtos, aluguel) ou entrada extra</span>
+        <Plus className="w-5 h-5" />
+        <span>Lançar despesa ou entrada extra</span>
       </button>
 
       {/* Extrato */}
@@ -388,6 +339,30 @@ export default function FinanceiroTab({
                     </button>
                   )}
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Recebimentos por forma de pagamento (recolhido) */}
+      <div className="bg-white rounded-3xl border border-[#EFE8E3] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowMethods((v) => !v)}
+          className="w-full p-4 flex items-center justify-between cursor-pointer"
+        >
+          <span className="text-xs font-bold uppercase tracking-wider text-[#6E5F64]">
+            Ver formas de pagamento
+          </span>
+          <ChevronRight className={`w-4 h-4 text-[#9B8B90] transition-transform ${showMethods ? 'rotate-90' : ''}`} />
+        </button>
+        {showMethods && (
+          <div className="px-4 pb-4 space-y-2">
+            {PAYMENT_METHODS.map((pm) => (
+              <div key={pm.id} className="flex justify-between text-sm">
+                <span className="font-semibold text-[#2D2427]">{pm.label}</span>
+                <span className="font-bold text-[#2D2427]">{formatBRL(summary.byMethod[pm.id] || 0)}</span>
               </div>
             ))}
           </div>
