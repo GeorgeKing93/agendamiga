@@ -62,6 +62,7 @@ export default function FinanceiroTab({
   const [customMonth, setCustomMonth] = useState(() => today.slice(0, 7));
   const [customYear, setCustomYear] = useState(() => today.slice(0, 4));
   const [showModal, setShowModal] = useState(false);
+  const [showMethods, setShowMethods] = useState(false);
   const [txType, setTxType] = useState('despesa');
   const [txDesc, setTxDesc] = useState('');
   const [txAmount, setTxAmount] = useState('');
@@ -344,37 +345,28 @@ export default function FinanceiroTab({
         )}
       </div>
 
-      {/* Recebimentos por forma de pagamento */}
-      <div className="bg-white rounded-3xl p-4 border border-[#EFE8E3]">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#6E5F64] mb-3">
-          Recebido por forma de pagamento
-        </h3>
-        <div className="space-y-2.5">
-          {PAYMENT_METHODS.map((pm) => {
-            const val = summary.byMethod[pm.id] || 0;
-            const pct =
-              summary.totalReceived > 0
-                ? Math.round((val / summary.totalReceived) * 100)
-                : 0;
-            return (
-              <div key={pm.id}>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="font-semibold text-[#2D2427]">{pm.label}</span>
-                  <span className="font-bold text-[#2D2427]">
-                    {formatBRL(val)}{' '}
-                    <span className="text-[#9B8B90] font-normal">({pct}%)</span>
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-[#FAF7F5] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#B85D6E] transition-all"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
+      {/* Recebimentos por forma de pagamento (recolhido) */}
+      <div className="bg-white rounded-3xl border border-[#EFE8E3] overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowMethods((v) => !v)}
+          className="w-full p-4 flex items-center justify-between cursor-pointer"
+        >
+          <span className="text-xs font-bold uppercase tracking-wider text-[#6E5F64]">
+            Ver formas de pagamento
+          </span>
+          <ChevronRight className={`w-4 h-4 text-[#9B8B90] transition-transform ${showMethods ? 'rotate-90' : ''}`} />
+        </button>
+        {showMethods && (
+          <div className="px-4 pb-4 space-y-2">
+            {PAYMENT_METHODS.map((pm) => (
+              <div key={pm.id} className="flex justify-between text-sm">
+                <span className="font-semibold text-[#2D2427]">{pm.label}</span>
+                <span className="font-bold text-[#2D2427]">{formatBRL(summary.byMethod[pm.id] || 0)}</span>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Modal Lançamento */}
