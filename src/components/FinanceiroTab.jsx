@@ -22,7 +22,8 @@ import { PAYMENT_METHODS } from '../utils/storage';
 const PERIODS = [
   { id: 'hoje', label: 'Hoje' },
   { id: 'semana', label: '7 dias' },
-  { id: 'mes', label: 'Por mês' },
+  { id: 'mes', label: 'Mês' },
+  { id: 'ano', label: 'Ano' },
   { id: 'tudo', label: 'Tudo' },
 ];
 
@@ -56,6 +57,10 @@ export default function FinanceiroTab({
   const today = todayISO();
   const [period, setPeriod] = useState('mes');
   const [selectedMonth, setSelectedMonth] = useState(() => today.slice(0, 7));
+  const [customMode, setCustomMode] = useState(null); // 'dia' | 'mes' | 'ano'
+  const [customDay, setCustomDay] = useState(today);
+  const [customMonth, setCustomMonth] = useState(() => today.slice(0, 7));
+  const [customYear, setCustomYear] = useState(() => today.slice(0, 4));
   const [showModal, setShowModal] = useState(false);
   const [txType, setTxType] = useState('despesa');
   const [txDesc, setTxDesc] = useState('');
@@ -70,6 +75,13 @@ export default function FinanceiroTab({
     if (period === 'hoje') return isoDate === today;
     if (period === 'semana') return isoDate >= weekStart && isoDate <= today;
     if (period === 'mes') return isoDate.startsWith(selectedMonth);
+    if (period === 'ano') return isoDate.startsWith(today.slice(0, 4));
+    if (period === 'custom') {
+      if (customMode === 'dia') return isoDate === customDay;
+      if (customMode === 'mes') return isoDate.startsWith(customMonth);
+      if (customMode === 'ano') return isoDate.startsWith(customYear);
+      return true;
+    }
     return true;
   };
 
@@ -138,7 +150,7 @@ export default function FinanceiroTab({
       byMethod,
       entries,
     };
-  }, [appointments, transactions, period, today, selectedMonth, weekStart]);
+  }, [appointments, transactions, period, today, selectedMonth, weekStart, customMode, customDay, customMonth, customYear]);
 
   const handleSaveTx = (e) => {
     e.preventDefault();
@@ -158,15 +170,67 @@ export default function FinanceiroTab({
 
   return (
     <div className="space-y-4 pb-24">
+      {/* Card principal Lucro */}
+      <div className="sticky top-2 z-30 bg-[#2D2427] text-white rounded-3xl p-5 shadow-lg">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-white/70">Lucro líquido no período</span>
+          <Wallet className="w-4 h-4 text-[#E6A4B0]" />
+        </div>
+        <p className="font-display text-3xl font-bold mt-1">
+          {formatBRL(summary.netProfit)}
+        </p>
+
+        <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium text-white/90">
+          <CalendarCheck className="w-3.5 h-3.5 text-[#E6A4B0]" />
+          <span>
+            {summary.paidCount}{' '}
+            {summary.paidCount === 1 ? 'atendimento pago' : 'atendimentos pagos'}
+            {summary.pendingCount > 0
+              ? ` · ${summary.pendingCount} agendado(s)`
+              : ''}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-white/10">
+          <div>
+            <p className="text-[11px] text-white/65 flex items-center gap-1">
+              <TrendingUp className="w-3 h-3 text-emerald-400" />
+              Recebido
+            </p>
+            <p className="text-sm font-bold text-emerald-300 mt-0.5">
+              {formatBRL(summary.totalReceived)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-white/65 flex items-center gap-1">
+              <Clock className="w-3 h-3 text-amber-300" />
+              A receber
+            </p>
+            <p className="text-sm font-bold text-amber-200 mt-0.5">
+              {formatBRL(summary.totalPending)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] text-white/65 flex items-center gap-1">
+              <TrendingDown className="w-3 h-3 text-rose-400" />
+              Despesas
+            </p>
+            <p className="text-sm font-bold text-rose-300 mt-0.5">
+              {formatBRL(summary.totalExpenses)}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Filtro de período */}
-      <div className="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#EFE8E3]">
+      <div className="grid grid-cols-5 gap-1.5 bg-white p-1.5 rounded-2xl border border-[#EFE8E3]">
         {PERIODS.map((p) => {
           const active = period === p.id;
           return (
             <button
               key={p.id}
               type="button"
-              onClick={() => setPeriod(p.id)}
+              onClick={() => { setPeriod(p.id); setCustomMode(null); }}
               className={`h-9 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 active
                   ? 'bg-[#B85D6E] text-white shadow-xs'
@@ -247,99 +311,49 @@ export default function FinanceiroTab({
         );
       })()}
 
-      {/* Card principal Lucro */}
-      <div className="bg-[#2D2427] text-white rounded-3xl p-5 shadow-lg">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-white/70">Lucro líquido no período</span>
-          <Wallet className="w-4 h-4 text-[#E6A4B0]" />
-        </div>
-        <p className="font-display text-3xl font-bold mt-1">
-          {formatBRL(summary.netProfit)}
-        </p>
-
-        <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium text-white/90">
-          <CalendarCheck className="w-3.5 h-3.5 text-[#E6A4B0]" />
-          <span>
-            {summary.paidCount}{' '}
-            {summary.paidCount === 1 ? 'atendimento pago' : 'atendimentos pagos'}
-            {summary.pendingCount > 0
-              ? ` · ${summary.pendingCount} agendado(s)`
-              : ''}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-white/10">
-          <div>
-            <p className="text-[11px] text-white/65 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3 text-emerald-400" />
-              Recebido
-            </p>
-            <p className="text-sm font-bold text-emerald-300 mt-0.5">
-              {formatBRL(summary.totalReceived)}
-            </p>
+      {/* Outra data: dia, mês ou ano específico */}
+      <div className="bg-white rounded-2xl p-2 border border-[#EFE8E3]">
+        <button
+          type="button"
+          onClick={() => setPeriod(period === 'custom' ? 'mes' : 'custom')}
+          className={`w-full h-9 rounded-xl text-xs font-semibold cursor-pointer ${period === 'custom' ? 'bg-[#B85D6E] text-white' : 'bg-[#FAF7F5] text-[#6E5F64]'}`}
+        >
+          Outra data
+        </button>
+        {period === 'custom' && (
+          <div className="mt-2 space-y-2">
+            <div className="grid grid-cols-3 gap-1.5">
+              {[['dia','Um dia'],['mes','Um mês'],['ano','Um ano']].map(([id,label]) => (
+                <button key={id} type="button" onClick={() => setCustomMode(id)}
+                  className={`h-9 rounded-xl text-xs font-semibold cursor-pointer ${customMode === id ? 'bg-[#2D2427] text-white' : 'bg-[#FAF7F5] text-[#6E5F64]'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {customMode === 'dia' && (
+              <input type="date" value={customDay} onChange={(e) => setCustomDay(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm" />
+            )}
+            {customMode === 'mes' && (
+              <input type="month" value={customMonth} onChange={(e) => setCustomMonth(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm" />
+            )}
+            {customMode === 'ano' && (
+              <input type="number" min="2020" max="2100" value={customYear} onChange={(e) => setCustomYear(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm" />
+            )}
           </div>
-          <div>
-            <p className="text-[11px] text-white/65 flex items-center gap-1">
-              <Clock className="w-3 h-3 text-amber-300" />
-              A receber
-            </p>
-            <p className="text-sm font-bold text-amber-200 mt-0.5">
-              {formatBRL(summary.totalPending)}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] text-white/65 flex items-center gap-1">
-              <TrendingDown className="w-3 h-3 text-rose-400" />
-              Despesas
-            </p>
-            <p className="text-sm font-bold text-rose-300 mt-0.5">
-              {formatBRL(summary.totalExpenses)}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Recebimentos por forma de pagamento */}
-      <div className="bg-white rounded-3xl p-4 border border-[#EFE8E3]">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#6E5F64] mb-3">
-          Recebido por forma de pagamento
-        </h3>
-        <div className="space-y-2.5">
-          {PAYMENT_METHODS.map((pm) => {
-            const val = summary.byMethod[pm.id] || 0;
-            const pct =
-              summary.totalReceived > 0
-                ? Math.round((val / summary.totalReceived) * 100)
-                : 0;
-            return (
-              <div key={pm.id}>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="font-semibold text-[#2D2427]">{pm.label}</span>
-                  <span className="font-bold text-[#2D2427]">
-                    {formatBRL(val)}{' '}
-                    <span className="text-[#9B8B90] font-normal">({pct}%)</span>
-                  </span>
-                </div>
-                <div className="h-2 rounded-full bg-[#FAF7F5] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#B85D6E] transition-all"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        )}
       </div>
 
       {/* Botão lançar gasto ou entrada extra */}
       <button
         type="button"
         onClick={() => setShowModal(true)}
-        className="w-full h-11 rounded-2xl bg-white border border-[#E6DCD6] text-[#2D2427] font-semibold text-xs flex items-center justify-center gap-2 hover:bg-[#FAF7F5] cursor-pointer"
+        className="w-full h-12 rounded-2xl bg-[#B85D6E] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.99] cursor-pointer"
       >
-        <Plus className="w-4 h-4 text-[#B85D6E]" />
-        <span>Lançar despesa (produtos, aluguel) ou entrada extra</span>
+        <Plus className="w-5 h-5" />
+        <span>+ Lançar despesa ou entrada extra</span>
       </button>
 
       {/* Extrato */}
@@ -392,6 +406,39 @@ export default function FinanceiroTab({
             ))}
           </div>
         )}
+      </div>
+
+      {/* Recebimentos por forma de pagamento */}
+      <div className="bg-white rounded-3xl p-4 border border-[#EFE8E3]">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-[#6E5F64] mb-3">
+          Recebido por forma de pagamento
+        </h3>
+        <div className="space-y-2.5">
+          {PAYMENT_METHODS.map((pm) => {
+            const val = summary.byMethod[pm.id] || 0;
+            const pct =
+              summary.totalReceived > 0
+                ? Math.round((val / summary.totalReceived) * 100)
+                : 0;
+            return (
+              <div key={pm.id}>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="font-semibold text-[#2D2427]">{pm.label}</span>
+                  <span className="font-bold text-[#2D2427]">
+                    {formatBRL(val)}{' '}
+                    <span className="text-[#9B8B90] font-normal">({pct}%)</span>
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-[#FAF7F5] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#B85D6E] transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Modal Lançamento */}
