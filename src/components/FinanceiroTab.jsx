@@ -290,7 +290,7 @@ export default function FinanceiroTab({
         className="w-full h-12 rounded-2xl bg-[#B85D6E] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-[0.99] cursor-pointer"
       >
         <Plus className="w-5 h-5" />
-        <span>+ Lançar despesa ou entrada extra</span>
+        <span>Lançar despesa ou entrada extra</span>
       </button>
 
       {/* Extrato */}
