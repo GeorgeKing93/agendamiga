@@ -172,7 +172,7 @@ export default function FinanceiroTab({
   return (
     <div className="space-y-4 pb-24">
       {/* Card principal Lucro */}
-      <div className="sticky top-2 z-30 bg-[#2D2427] text-white rounded-3xl p-5 shadow-lg">
+      <div className="sticky top-[86px] z-10 bg-[#2D2427] text-white rounded-3xl p-5 shadow-lg">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-white/70">Lucro líquido no período</span>
           <Wallet className="w-4 h-4 text-[#E6A4B0]" />
