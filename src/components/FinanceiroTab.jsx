@@ -243,74 +243,6 @@ export default function FinanceiroTab({
         })}
       </div>
 
-      {/* Seletor de mês quando "Por mês" está ativo */}
-      {period === 'mes' && (() => {
-        const [selYear, selMonth] = selectedMonth.split('-');
-        const currentYear = Number(today.slice(0, 4));
-        const dataYears = [
-          ...appointments.map((a) => Number(a.date?.slice(0, 4))),
-          ...transactions.map((t) => Number(t.date?.slice(0, 4))),
-        ].filter((y) => !Number.isNaN(y) && y > 2000);
-        const startYear = Math.min(currentYear - 2, ...dataYears);
-        const yearOptions = [];
-        for (let y = startYear; y <= currentYear; y++) {
-          yearOptions.push(String(y));
-        }
-        if (!yearOptions.includes(selYear)) {
-          yearOptions.push(selYear);
-          yearOptions.sort();
-        }
-        return (
-          <div className="bg-white rounded-2xl p-2 border border-[#EFE8E3] flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-              className="w-9 h-9 rounded-xl bg-[#FAF7F5] text-[#2D2427] flex items-center justify-center shrink-0 cursor-pointer"
-              aria-label="Mês anterior"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div className="flex-1 grid grid-cols-2 gap-1.5">
-              <select
-                value={selMonth}
-                onChange={(e) => setSelectedMonth(`${selYear}-${e.target.value}`)}
-                aria-label="Selecionar mês"
-                className="h-9 px-2.5 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-xs font-bold text-[#2D2427] focus:outline-none focus:border-[#B85D6E] cursor-pointer"
-              >
-                {MONTH_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={selYear}
-                onChange={(e) => setSelectedMonth(`${e.target.value}-${selMonth}`)}
-                aria-label="Selecionar ano"
-                className="h-9 px-2.5 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-xs font-bold text-[#2D2427] focus:outline-none focus:border-[#B85D6E] cursor-pointer"
-              >
-                {yearOptions.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-              className="w-9 h-9 rounded-xl bg-[#FAF7F5] text-[#2D2427] flex items-center justify-center shrink-0 cursor-pointer"
-              aria-label="Próximo mês"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        );
-      })()}
-
       {/* Outra data: dia, mês ou ano específico */}
       <div className="bg-white rounded-2xl p-2 border border-[#EFE8E3]">
         <button
@@ -339,8 +271,12 @@ export default function FinanceiroTab({
                 className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm" />
             )}
             {customMode === 'ano' && (
-              <input type="number" min="2020" max="2100" value={customYear} onChange={(e) => setCustomYear(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm" />
+              <select value={customYear} onChange={(e) => setCustomYear(e.target.value)} aria-label="Selecionar ano"
+                className="w-full h-10 px-3 rounded-xl bg-[#FAF7F5] border border-[#E6DCD6] text-sm font-bold cursor-pointer">
+                {Array.from({ length: 7 }, (_, i) => String(Number(today.slice(0, 4)) - 2 + i)).map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
             )}
           </div>
         )}
