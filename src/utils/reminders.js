@@ -49,12 +49,36 @@ export function maskPhoneBR(value) {
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
 }
 
+export const WHATS_MESSAGE_TOKENS = [
+  { token: '{cliente}', label: 'Nome da cliente' },
+  { token: '{procedimento}', label: 'Procedimento' },
+  { token: '{data}', label: 'Data' },
+  { token: '{hora}', label: 'Hora' },
+  { token: '{estudio}', label: 'Nome do estúdio' },
+];
+
+export const DEFAULT_WHATS_MESSAGE =
+  'Olá {cliente}! Passando para lembrar do seu atendimento de *{procedimento}* no dia *{data}* às *{hora}* ({estudio}). Qualquer imprevisto me avise!';
+
+export function renderWhatsMessage(template, appointment, profile) {
+  const studio = profile?.studioName?.trim() || profile?.name || 'nosso estúdio';
+  const values = {
+    '{cliente}': appointment.clientName || '',
+    '{procedimento}': appointment.serviceName || '',
+    '{data}': formatDateShortBR(appointment.date),
+    '{hora}': appointment.time || '',
+    '{estudio}': studio,
+  };
+  return (template?.trim() || DEFAULT_WHATS_MESSAGE).replace(
+    /\{cliente\}|\{procedimento\}|\{data\}|\{hora\}|\{estudio\}/g,
+    (token) => values[token] ?? token
+  );
+}
+
 export function getWhatsAppUrl(appointment, profile) {
   const digits = (appointment.clientPhone || '').replace(/\D/g, '');
   const phone = digits.startsWith('55') ? digits : `55${digits}`;
-  const studio = profile?.studioName?.trim() || profile?.name || 'nosso estúdio';
-  const dateBR = formatDateShortBR(appointment.date);
-  const msg = `Olá ${appointment.clientName}! Passando para lembrar do seu atendimento de *${appointment.serviceName}* no dia *${dateBR}* às *${appointment.time}* (${studio}). Qualquer imprevisto me avise!`;
+  const msg = renderWhatsMessage(profile?.whatsMessage, appointment, profile);
   const encoded = encodeURIComponent(msg);
   return digits.length >= 10
     ? `https://wa.me/${phone}?text=${encoded}`
