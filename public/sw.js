@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agenda-estetica-v2';
+const CACHE_NAME = 'agenda-estetica-v3';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
