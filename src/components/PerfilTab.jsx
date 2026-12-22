@@ -397,7 +397,7 @@ export default function PerfilTab({
             <button
               type="button"
               onClick={() => { setWhatsDraft(DEFAULT_WHATS_MESSAGE); setWhatsError(''); }}
-              className="w-full h-9 rounded-xl text-[#6E5F64] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full h-10 rounded-xl bg-[#B85D6E]/10 border border-[#B85D6E]/30 text-[#B85D6E] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Voltar ao texto padrão
             </button>
